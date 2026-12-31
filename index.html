@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Sims 4 Politics</title>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--mut:#6b7280;--bd:#dde1e8;--ac:#3b5bdb;--good:#2f9e44;--bad:#e03131;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -173,8 +175,10 @@ textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid va
 
 <script>
 var S={parties:[],cands:[],actions:[],history:[]},KEY='election-framework-v1',MAX=8;
-try{var l=localStorage.getItem(KEY);if(l)S=JSON.parse(l)}catch(e){}
+try{var l=localStorage.getItem(KEY);if(l)S=JSON.parse(l,JREV)}catch(e){}
 function save(){try{reconcile()}catch(e){}try{penRepair()}catch(e){}try{dirAuto()}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{queueSync()}catch(e){}try{homeRefresh()}catch(e){}render()}
+function JREV(k,v){return(k==='__proto__'||k==='constructor'||k==='prototype')?undefined:v}
+function safeImg(u){u=String(u||'');return/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(u)?u:''}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function $(i){return document.getElementById(i)}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
@@ -215,7 +219,7 @@ function renameRole(k,i){var list=k=='o'?OFFICE:ROLES,old=list[i],n=$('rne_'+k+i
  if(n==old){editingRole=null;render();return}
  if(k=='o'){S.parties.forEach(function(p){if(p.office&&p.office[old]!==undefined){p.office[n]=p.office[old];delete p.office[old]}})}
  else{
-  var d=new Date().toLocaleDateString(),fix=function(r){if(!r)return r;if(r==old)return n;if(r=='Opposition '+old)return'Opposition '+n;return r};
+  var d=new Date().toLocaleDateString('en-GB'),fix=function(r){if(!r)return r;if(r==old)return n;if(r=='Opposition '+old)return'Opposition '+n;return r};
   S.cands.forEach(function(c){var p=fix(c.primary),s=fix(c.secondary),b=fix(c.base);
    if(p!=c.primary||s!=c.secondary||b!=c.base){var L=c.log=c.log||[];if(p!=c.primary)L.push(d+' Primary: '+c.primary+' → '+p);if(s!=c.secondary)L.push(d+' Secondary: '+c.secondary+' → '+s);c.primary=p;c.secondary=s;if(c.base!==undefined)c.base=b}});
   (S.bills||[]).forEach(function(b){if(b.portfolio==old)b.portfolio=n})}
@@ -224,7 +228,7 @@ function delRole(k,i){
  if(k=='o'){var r=OFFICE[i],h=S.parties.map(function(p){var x=officeHolder(p,r);return x?x.name+' ('+p.name+')':null}).filter(Boolean);
   ask('Delete the party office role "'+r+'"?'+(h.length?' '+h.join(', ')+' will lose this office.':''),'Delete role',function(){S.parties.forEach(function(p){if(p.office)delete p.office[r]});OFFICE.splice(OFFICE.indexOf(r),1);saveRoles()});return}
  var r=ROLES[i],h=roleHolders(r),msg='Delete the role "'+r+'"?'+(h.length?' '+h.map(function(x){return x.c.name}).join(', ')+' will lose this role.':'');
- ask(msg,'Delete role',function(){var d=new Date().toLocaleDateString(),clear=function(x){return(x==r||x=='Opposition '+r)};
+ ask(msg,'Delete role',function(){var d=new Date().toLocaleDateString('en-GB'),clear=function(x){return(x==r||x=='Opposition '+r)};
   S.cands.forEach(function(c){var L=c.log=c.log||[],pc=clear(c.primary),sc=clear(c.secondary);
    if(pc){L.push(d+' Primary: '+c.primary+' → none');c.primary=''}
    if(sc){L.push(d+' Secondary: '+c.secondary+' → none');c.secondary=''}
@@ -251,17 +255,17 @@ function party(id){return S.parties.find(function(p){return p.id==id})}
 function members(pid){return S.cands.filter(function(c){return c.status=='active'&&c.partyId==pid})}
 function tab(n){for(var i=1;i<=6;i++){$('v'+i).classList.toggle('hide',n!=i);$('t'+i).classList.toggle('on',n==i)}}
 function exportData(){try{var b=new Blob([JSON.stringify(S)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sims4-politics-backup-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}catch(e){alert('Export failed: '+e.message)}}
-function importData(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d||!Array.isArray(d.parties)||!Array.isArray(d.cands))throw new Error('This does not look like an election backup.');
+function importData(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result,JREV);if(!d||!Array.isArray(d.parties)||!Array.isArray(d.cands))throw new Error('This does not look like an election backup.');
  ask('Replace everything on this page with the backup ('+d.parties.length+' parties, '+d.cands.length+' candidates)?','Replace',function(){S=Object.assign({parties:[],cands:[],actions:[],history:[],notices:[]},d);syncRoles();save()})}catch(e){alert('Import failed: '+e.message)}inp.value=''};r.readAsText(f)}
-function swapRoles(id){var c=S.cands.find(function(x){return x.id==id});if(!c||!c.secondary)return;setRoles(c,c.secondary,c.primary||'',new Date().toLocaleDateString());save()}
+function swapRoles(id){var c=S.cands.find(function(x){return x.id==id});if(!c||!c.secondary)return;setRoles(c,c.secondary,c.primary||'',new Date().toLocaleDateString('en-GB'));save()}
 function swapParty(pid){var m=members(pid).filter(function(c){return c.secondary});if(!m.length){alert('No members of this party have a secondary role to swap.');return}
- ask('Swap primary and secondary roles for '+m.length+' member(s) of '+party(pid).name+'?','Swap',function(){var d=new Date().toLocaleDateString();m.forEach(function(c){setRoles(c,c.secondary,c.primary||'',d)});save()})}
+ ask('Swap primary and secondary roles for '+m.length+' member(s) of '+party(pid).name+'?','Swap',function(){var d=new Date().toLocaleDateString('en-GB');m.forEach(function(c){setRoles(c,c.secondary,c.primary||'',d)});save()})}
 function opp(c){var f=portfolio(c);if(!f||!c.partyId)return'';var o=S.cands.filter(function(x){return x.status=='active'&&x.id!=c.id&&x.partyId&&x.partyId!=c.partyId&&portfolio(x)==f}).map(function(x){var p=party(x.partyId);return esc(x.name)+' ('+esc(p?p.name:'?')+')'});return o.length?'<br><small class="mut">⚔ Opposite number: '+o.join(', ')+'</small>':''}
-function seatBadge(c){return c.seat?' <span class="badge '+(c.seat=='Senate'?'g':'mut')+'">'+c.seat+(c.votes!=null?' · '+c.votes+' votes':'')+'</span>':''}
+function seatBadge(c){return c.seat?' <span class="badge '+(c.seat=='Senate'?'g':'mut')+'">'+esc(c.seat)+(c.votes!=null?' · '+esc(c.votes)+' votes':'')+'</span>':''}
 function chSum(c,b){if(!c)return'';var f=function(o){return Object.keys(o).map(function(k){return esc(k)+' '+o[k]}).join(', ')};var t='Senate: '+f(c.sen)+' · House seats to fill: '+f(c.hou)+(b&&Object.keys(c.hou).some(function(k){return c.hou[k]>0})?' (choose House members on the Parliament tab)':'');return b?'<p class="mut" style="margin:6px 0 0">'+t+'</p>':'<br><small class="mut">'+t+'</small>'}
 function delHist(i){var h=S.history[i];if(!h)return;ask('Remove the record of "'+h.name+'"? This only deletes the entry. Roles, seats and the Mayor are not changed back.','Remove',function(){S.history.splice(i,1);save()})}
 function releaseCand(id){var c=S.cands.find(function(x){return x.id==id});if(!c||!c.partyId)return;var p=party(c.partyId);
- ask('Release '+c.name+' from '+(p?p.name:'their party')+'? They move to the Unassigned pool and the party needs a replacement to get back to 8 members.'+(p&&p.leaderId==c.id?' They are the party leader, so a leadership vote will open.':''),'Release',function(){leaderGone(c,'released from the party');(c.log=c.log||[]).push(new Date().toLocaleDateString()+' Released from '+(p?p.name:'party'));c.partyId=null;c.seat=null;c.votes=null;save()})}
+ ask('Release '+c.name+' from '+(p?p.name:'their party')+'? They move to the Unassigned pool and the party needs a replacement to get back to 8 members.'+(p&&p.leaderId==c.id?' They are the party leader, so a leadership vote will open.':''),'Release',function(){leaderGone(c,'released from the party');(c.log=c.log||[]).push(new Date().toLocaleDateString('en-GB')+' Released from '+(p?p.name:'party'));c.partyId=null;c.seat=null;c.votes=null;save()})}
 function pickHouse(pid){var p=party(pid),ids=[].slice.call(document.querySelectorAll('.hp')).filter(function(x){return x.dataset.p==pid&&x.checked}).map(function(x){return x.value});
  if(ids.length!=p.hs.n){alert('Choose exactly '+p.hs.n+' member(s) for '+p.name+'.');return}
  S.cands.forEach(function(c){if(c.status=='active'&&c.partyId==pid&&c.seat!='Senate')c.seat=ids.indexOf(c.id)>=0?'House':'Unseated'});p.hs.done=true;save()}
@@ -278,7 +282,7 @@ function leaderBadge(c){var p=party(c.partyId),g=govId(),st=p?pstat(p,g):'',seen
  if(isDeputy(c))add('deputy','Deputy Mayor','deputy');
  if(isLeader(c))add('leader',st=='Opposition'?'Opposition Leader':st=='Crossbench'?'Crossbench Leader':'Party Leader',st=='Opposition'?'b strong':st=='Crossbench'?'strong':'g');
  return h}
-function reconcile(){var d0=new Date().toLocaleDateString(),have=!!mayorC();
+function reconcile(){var d0=new Date().toLocaleDateString('en-GB'),have=!!mayorC();
  (S.bills||[]).forEach(function(b){if(b.stage=='Law'&&b.amendedBy&&b.amendedBy.length&&b.origDesc==null)consolidate(b)});
  S.cands.forEach(function(c){var pm=String(c.primary||'').trim().toLowerCase()=='mayor',sm=String(c.secondary||'').trim().toLowerCase()=='mayor';if(!pm&&!sm)return;
   var L=c.log=c.log||[];if(c.status=='active'&&!have){c.mayor=true;have=true}
@@ -286,7 +290,7 @@ function reconcile(){var d0=new Date().toLocaleDateString(),have=!!mayorC();
   else{L.push(d0+' Secondary: Mayor removed (Mayor is now a badge, not a role)');c.secondary=''}});
  var first=null;S.cands.forEach(function(c){if(c.status!='active'||!c.mayor)return;if(!first)first=c;else c.mayor=false});
  var m=mayorC();if(m&&m.partyId&&party(m.partyId))S.govPartyId=m.partyId;
- S.cands.forEach(function(c){['primary','secondary'].forEach(function(f){if(labelRole(c[f])){var L=c.log=c.log||[];L.push(new Date().toLocaleDateString()+' '+(f=='primary'?'Primary':'Secondary')+': a typed office title was removed (it shows as a badge instead)');c[f]=''}})});
+ S.cands.forEach(function(c){['primary','secondary'].forEach(function(f){if(labelRole(c[f])){var L=c.log=c.log||[];L.push(new Date().toLocaleDateString('en-GB')+' '+(f=='primary'?'Primary':'Secondary')+': a typed office title was removed (it shows as a badge instead)');c[f]=''}})});
  S.parties.forEach(function(p){if(!p.deputyId)return;var d=S.cands.find(function(x){return x.id==p.deputyId});
   if(!d||d.status!='active'||d.partyId!=p.id||d.mayor){p.deputyId=null;if(p.id==govId()&&!p.db){p.db={reason:'Deputy Mayor vacancy',votes:{}};noteAdd('Deputy Mayor','Deputy Mayor vacancy in '+p.name+'. A Deputy Mayor vote is open on the Parliament tab.')}}})}
 function officeStrip(){var g=govId(),gp=g&&party(g),m=mayorC(),dm=gp?members(gp.id).find(function(x){return x.id==gp.deputyId&&(!m||x.id!=m.id)}):null,op=S.oppId&&party(S.oppId),pl=function(x){var q=party(x.partyId);return q?' <small class="mut">('+esc(q.name)+')</small>':''};
@@ -692,7 +696,7 @@ function roleOpts(pid,exceptId,field){var m=roleMaps(exceptId),opp=!!pid&&pid==S
   return o.map(function(r){return'<option>'+esc(r)+'</option>'}).join('')}
 function dupNote(c){var n=[];clashes(c.partyId,c.id,c.primary,c.secondary).forEach(function(x){if(x.n&&n.indexOf(x.n)<0)n.push(x.n)});return n.length?'<br><small class="b">⚠ Same role as '+n.map(esc).join(', ')+'</small>':''}
 function pstat(p,govP){if(!govP)return'';if(p.id==govP)return'Government';if(!S.oppId||!party(S.oppId))return'Undecided';return p.id==S.oppId?'Opposition':'Crossbench'}
-function stBadge(t){if(!t)return'';var k={Government:'g',Opposition:'b',Crossbench:'mut',Undecided:'mut'}[t];return'<span class="badge '+k+'">'+t+'</span>'}
+function stBadge(t){if(!t)return'';var k={Government:'g',Opposition:'b',Crossbench:'mut',Undecided:'mut'}[t];return'<span class="badge '+(k||'mut')+'">'+esc(t)+'</span>'}
 function oppView(){var ps=S.parties;if(!ps.length)return'<span class="mut">Add parties first.</span>';
  var act=S.cands.filter(function(c){return c.status=='active'}),gov=act.find(function(c){return c.mayor}),govP=govId(),gp=govP?party(govP):null;
  var top='<p>'+(gov?'Mayor: <b>'+esc(gov.name)+'</b>'+(gp?' ('+esc(gp.name)+')':''):(govP?'<span class="b">The Mayor\'s office is vacant.</span> Government: <b>'+esc(gp?gp.name:'')+'</b>':'<span class="mut">No Mayor yet. Run an election to set the Government.</span>'))+'</p>';
@@ -733,13 +737,13 @@ function rmCand(id){var c=S.cands.find(function(x){return x.id==id}),r=$('r'+id)
  if(p&&p.leaderId==c.id)msg+=' They are the party leader, so a leadership vote will open.';
  if(c.mayor&&p){var dm=members(p.id).find(function(x){return x.id==p.deputyId&&x.id!=c.id});msg+=dm?' They are the Mayor, so '+dm.name+' will become Interim Mayor and the party will vote on a replacement.':' They are the Mayor and there is no Deputy Mayor, so the office will be vacant until the party votes on a replacement.'}
  if(p&&p.deputyId==c.id&&p.id==govId())msg+=' They are the Deputy Mayor, so a Deputy Mayor vote will open.';
- ask(msg,'Confirm',function(){var d=new Date().toLocaleDateString();leaderGone(c,r=='Death'?'died':r=='Resigned'?'resigned':'retired');c.status='removed';c.reason=r;c.date=d;c.formerParty=c.partyId;
+ ask(msg,'Confirm',function(){var d=new Date().toLocaleDateString('en-GB');leaderGone(c,r=='Death'?'died':r=='Resigned'?'resigned':'retired');c.status='removed';c.reason=r;c.date=d;c.formerParty=c.partyId;
   (S.notices=S.notices||[]).push({id:uid(),date:d,type:r,text:(r=='Death'?'Death notice':r=='Resigned'?'Resignation filed':'Retirement')+': '+nm+(c.primary?' ('+c.primary+')':'')});save()})}
 function assign(id){var pid=$('as'+id).value;if(!pid)return;if(members(pid).length>=MAX){alert('Party is full.');return}
  var c0=S.cands.find(function(x){return x.id==id}),cl=roleClash(pid,id,c0.primary,c0.secondary);if(cl){alert(cl+' Edit their role first.');return}var cc=S.cands.find(function(x){return x.id==id});cc.partyId=pid;cc.seat=(party(pid)&&party(pid).hs)?'Unseated':null;cc.votes=null;save()}
 
 function readPhoto(inp,cb){var f=inp&&inp.files&&inp.files[0];if(!f)return cb(null);var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var s=120,cv=document.createElement('canvas');cv.width=cv.height=s;var m=Math.min(im.width,im.height);cv.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,s,s);cb(cv.toDataURL('image/jpeg',0.8))};im.onerror=function(){cb(null)};im.src=r.result};r.onerror=function(){cb(null)};r.readAsDataURL(f)}
-function av(c){return c.photo?'<img class="av" alt="" src="'+esc(c.photo)+'">':'<span class="av">'+esc((c.name||'?').charAt(0).toUpperCase())+'</span>'}
+function av(c){return c.photo?'<img class="av" alt="" src="'+esc(safeImg(c.photo))+'">':'<span class="av">'+esc((c.name||'?').charAt(0).toUpperCase())+'</span>'}
 function setVoters(){S.eligible=Math.max(0,parseInt($('ev').value)||0);save()}
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function fee(pid){S.fees=S.fees||{};return S.fees[pid]||(S.fees[pid]={paid:false,amount:null,date:today()})}
@@ -752,7 +756,7 @@ function saveEdit(id){var c=S.cands.find(function(x){return x.id==id});
  var tm=titleMsg(p1)||titleMsg(p2);if(tm){alert(tm);return}
  var cl=pid?roleClash(pid,id,p1,p2):null;if(cl){alert(cl);return}
  var wm=$('emay_'+id)?!!$('emay_'+id).checked:!!c.mayor,cm=mayorC();if(wm&&!c.mayor&&cm&&cm.id!=id){alert('There is already a Mayor ('+cm.name+'). Remove their Mayor badge first.');return}
- var d=new Date().toLocaleDateString(),L=c.log=c.log||[];
+ var d=new Date().toLocaleDateString('en-GB'),L=c.log=c.log||[];
  if(wm!=!!c.mayor)L.push(d+' Mayor badge: '+(c.mayor?'yes':'no')+' → '+(wm?'yes':'no'));
  if(p1!=(c.primary||''))L.push(d+' Primary: '+(c.primary||'none')+' → '+(p1||'none'));
  if(p2!=(c.secondary||''))L.push(d+' Secondary: '+(c.secondary||'none')+' → '+(p2||'none'));
@@ -846,7 +850,7 @@ function finishRace(){clearInterval(timer);var hung=R.win<0,w=hung?null:R.rs[R.w
  :'<div class="card" style="margin:8px 0 0"><p style="margin:0">🏆 Winner: <b style="color:'+esc(w.color)+'">'+esc(w.name)+'</b></p><div style="display:flex;gap:8px;align-items:center;margin-top:6px">'+av(mayor)+'<div>New Mayor: <b>'+esc(mayor.name)+'</b>'+(R.mayorNote?' <small class="mut">('+esc(R.mayorNote)+')</small>':'')+'</div></div>'+(R.bumpNote?'<p class="mut" style="margin:6px 0 0">The Mayor holds a Senate seat: '+esc(R.bumpNote)+'.</p>':'')+ob+en+chSum(R.seatSum,R.replay?0:1)+note+'</div>'}
 function portfolio(c){var st=function(x){return(x||'').replace(/^Opposition /,'')},a=st(c.primary),b=st(c.secondary);return ROLES.indexOf(a)>=0?a:ROLES.indexOf(b)>=0?b:null}
 function setRoles(c,p,sc,d){var L=c.log=c.log||[];if((c.primary||'')!=p)L.push(d+' Primary: '+(c.primary||'none')+' → '+(p||'none'));if((c.secondary||'')!=sc)L.push(d+' Secondary: '+(c.secondary||'none')+' → '+(sc||'none'));c.primary=p;c.secondary=sc}
-function commitElection0(w,mayor){var d=new Date().toLocaleDateString();
+function commitElection0(w,mayor){var d=new Date().toLocaleDateString('en-GB');
  if(w){
   var oi=-1,bv=-1;R.rs.forEach(function(r,i){if(i!=R.win&&R.fpc[i]>bv){bv=R.fpc[i];oi=i}});R.oppId=oi>=0?R.rs[oi].id:null;S.oppId=R.oppId;R.oppName=R.oppId&&party(R.oppId)?party(R.oppId).name:null;
   var isOpp=function(r){return /^Opposition /i.test(r||'')};
@@ -1106,7 +1110,7 @@ function jTogOff(id,pid,on){var c=jcase(id);if(!c||c.status=='Submitted')return;
 function jBack(){JC=null;jsave()}
 function jFl(l,inner,req,w){return'<label class="fl" style="flex:1 1 '+(w||200)+'px"><span'+(req?' class="req"':'')+'>'+l+'</span>'+inner+'</label>'}
 function jEditor(c){var ro=c.status=='Submitted'||c.status=='Closed',id=c.id,ct=c.courtId&&jcourt(c.courtId),fl=jFl;
- var h='<div class="row" style="justify-content:space-between;margin:0 0 8px"><div class="row" style="margin:0"><button onclick="jBack()">← All cases</button><b style="font-size:17px">'+esc(c.no)+'</b><span class="badge '+(ro?'g strong':'mut strong')+'">'+(c.status=='Closed'?'Closed without trial':ro?(ct&&jstage(ct)=='closed'?'Concluded':'Submitted to trial'):(c.kind=='Welfare'?'Welfare case':c.kind=='Missing'?'Missing person':'Open investigation'))+'</span></div>'+(ro?'':'<button class="d" onclick="'+oc('jDelCase',id)+'">Delete case</button>')+'</div>';
+ var h='<div class="row" style="justify-content:space-between;margin:0 0 8px"><div class="row" style="margin:0"><button onclick="jBack()">← All cases</button><button onclick="'+oc('jCopyCase',c.id)+'" title="Copies a plain-text summary you can paste into an AI chat">📋 Copy for AI review</button><b style="font-size:17px">'+esc(c.no)+'</b><span class="badge '+(ro?'g strong':'mut strong')+'">'+(c.status=='Closed'?'Closed without trial':ro?(ct&&jstage(ct)=='closed'?'Concluded':'Submitted to trial'):(c.kind=='Welfare'?'Welfare case':c.kind=='Missing'?'Missing person':'Open investigation'))+'</span></div>'+(ro?'':'<button class="d" onclick="'+oc('jDelCase',id)+'">Delete case</button>')+'</div>';
  if(c.status=='Closed')h+=jClosedBanner(c);
  if(c.status=='Submitted')h+='<div class="card" style="border-left:6px solid var(--ac)">Submitted to the court on '+esc(c.submitted)+(ct?' as <b>'+esc(ct.no)+'</b> ('+esc(jstageLabel(ct))+')':'')+'. The case file is locked. <div class="row" style="margin:6px 0 0">'+(ct?'<button class="p" onclick="'+oc('jCourtOpen',ct.id)+'">Open in the court docket</button>':'')+(ct&&jstage(ct)=='awaiting'?'<button onclick="'+oc('jRecall',ct.id)+'">Recall from court</button>':'')+(ct&&jstage(ct)=='closed'?'<button class="d" onclick="'+oc('jRemoveCase',ct.id)+'">Remove this old case</button>':'')+'</div></div>';
  h+=jSimHtml(c);
@@ -1121,7 +1125,7 @@ function jEditor(c){var ro=c.status=='Submitted'||c.status=='Closed',id=c.id,ct=
   '<div class="sec"><b>Law or laws allegedly broken</b><div class="mut" style="margin-bottom:4px">Pick from the laws passed in Pass the bill. The court applies the law, and its penalty, as it stood on the date of the offence, so each one is checked against the offence date above.</div><div id="jlaws">'+jLawsHtml(c)+'</div></div></div>';
  h+=(c.kind=='Welfare'?jWelfareHtml(c):c.kind=='Missing'?jMissingHtml(c):'')+'<div class="card"><h2>3. What happened</h2><textarea rows="6" maxlength="6000" placeholder="Describe what happened, in order: what was reported, what officers found at the scene, who was seen, what was damaged or taken." oninput="'+oc('jSet',id,'desc','@this.value')+'">'+esc(c.desc)+'</textarea></div>';
  h+='<div class="card"><h2>4. Photographic evidence ('+c.photos.length+' of '+MAXPH+')</h2><div class="mut" style="margin-bottom:6px">Add screenshots or photos from the scene. They are shrunk to save space. Add a caption saying what each one shows.</div>'+
-  (c.photos.length?'<div class="thumbs">'+c.photos.map(function(p,i){return'<div class="thumb"><img alt="Evidence photo '+(i+1)+'" src="'+esc(p.data)+'" onclick="'+oc('lbOpen',id,p.id)+'"><input value="'+esc(p.cap||'')+'" maxlength="140" placeholder="Caption" oninput="'+oc('jPhCap',id,p.id,'@this.value')+'"><button class="d" onclick="'+oc('jPhDel',id,p.id)+'">Remove</button></div>'}).join('')+'</div>':'<div class="mut">No photos yet.</div>')+
+  (c.photos.length?'<div class="thumbs">'+c.photos.map(function(p,i){return'<div class="thumb"><img alt="Evidence photo '+(i+1)+'" src="'+esc(safeImg(p.data))+'" onclick="'+oc('lbOpen',id,p.id)+'"><input value="'+esc(p.cap||'')+'" maxlength="140" placeholder="Caption" oninput="'+oc('jPhCap',id,p.id,'@this.value')+'"><button class="d" onclick="'+oc('jPhDel',id,p.id)+'">Remove</button></div>'}).join('')+'</div>':'<div class="mut">No photos yet.</div>')+
   (c.photos.length<MAXPH?'<div class="row" style="margin-top:6px"><input type="file" accept="image/*" multiple onchange="'+oc('jAddPhotos',id,'@this')+'"></div>':'<div class="mut">The limit of '+MAXPH+' photos per case has been reached.</div>')+'<div>'+sizeNote()+'</div></div>';
  h+=jExhibitsHtml(c)+jWitnessHtml(c)+jSuspectsHtml(c)+
   '<div class="card"><h2>8. Search warrants ('+c.warrants.length+')</h2><div class="mut" style="margin-bottom:6px">A warrant lets officers search a place. It must name the place, say what they expect to find, and give solid reasons. Vague or &quot;fishing&quot; warrants should be refused.</div>'+c.warrants.map(function(w,i){return jWarrantHtml(c,w,i)}).join('')+'<div class="row"><button onclick="'+oc('jWarAdd',id)+'">+ Issue a search warrant</button></div></div>'+
@@ -1142,7 +1146,7 @@ function jAddPhotos(id,inp){var c=jcase(id),fs=[].slice.call((inp&&inp.files)||[
    next()})})()}
 function jPhCap(id,pid,v){var c=jcase(id),p=c&&c.photos.find(function(x){return x.id==pid});if(p){p.cap=v;jquiet()}}
 function jPhDel(id,pid){var c=jcase(id);if(!c)return;ask('Remove this photo from the case?','Remove',function(){c.photos=c.photos.filter(function(x){return x.id!=pid});c.exhibits.forEach(function(e){if(e.photoId==pid)e.photoId=''});jlog(c,'Photo removed');jsave()})}
-function lbOpen(id,pid){var c=jcase(id),p=c&&c.photos.find(function(x){return x.id==pid});if(!p)return;$('lbi').src=p.data;$('lbc').textContent=p.cap||'';$('lb').classList.remove('hide')}
+function lbOpen(id,pid){var c=jcase(id),p=c&&c.photos.find(function(x){return x.id==pid});if(!p)return;$('lbi').src=safeImg(p.data);$('lbc').textContent=p.cap||'';$('lb').classList.remove('hide')}
 function lbClose(){$('lb').classList.add('hide');$('lbi').removeAttribute('src')}
 
 /* evidence log (exhibits and chain of custody) */
@@ -1217,6 +1221,45 @@ function dirMissingUi(x){if(x.death)return'';var cs=jd().cases.find(function(y){
  return'<div class="row" style="margin:6px 0 0"><button onclick="simMissing(\''+x.id+'\')">⚠ Mark whereabouts unknown</button></div>'}
 function jMissingHtml(c){var m=c.missing||{},x=dirData().sims.find(function(y){return y.id==m.simId}),still=x&&x.missing;
  return'<div class="card" style="border-left:6px solid #b7791f"><h2>Missing person</h2><div><b>'+esc(m.name||'(unknown)')+'</b>'+(x?hhTraits(x):'')+'</div><div class="mut">'+(!x?'This Sim is no longer in the registry.':still?'Still missing since '+esc(x.missing.date||'')+'. Last known: '+esc(x.missing.last||'')+'.':'✅ No longer marked as missing in the registry.')+'</div>'+(c.status=='Open'&&still?'<div class="row" style="margin:6px 0 0"><button class="p" onclick="simFound(\''+x.id+'\')">Mark found</button></div>':'')+(c.status=='Open'&&x&&!still?'<div class="row" style="margin:6px 0 0"><button class="p" onclick="simFoundAsk(\''+x.id+'\')">Close this case</button></div>':'')+'</div>'}
+/* ----- copy a case as plain text for an AI chat ----- */
+function jCaseText(c){var d=jd(),t=jCourtOf(c),pn=function(id){var q=d.police.find(function(x){return x.id==id});return q?q.name+(q.rank?' ('+q.rank+')':''):''},L=[],ln=function(x){L.push(x)},h=function(x){L.push('');L.push('== '+x+' ==')};
+ var one=function(v){return String(v==null?'':v).replace(/\s+\n/g,'\n').trim()};
+ ln('You are advising the judge in a fictional court for a Sims 4 politics role-play called SimNation. Everything below is made up for a game. Please read the case file, then:');
+ ln('1. Summarise the facts in a few lines.');
+ ln('2. For each charge, say whether the evidence proves it (note any gaps or conflicts in the evidence).');
+ ln('3. Suggest a verdict for each charge (Guilty / Not guilty) with short reasons.');
+ ln('4. If guilty, suggest a sentence and fine that stay within the penalty in the law quoted below.');
+ ln('5. Comment on bail or conditions if relevant, and list any information that is missing.');
+ ln('Use only the laws I have quoted. The decision is mine, so please give advice and reasoning, not just an answer.');
+ h('CASE '+c.no);ln('Type: '+(c.kind||'Crime')+' | Status: '+(t?(jstageLabel(t)+(t.judgeId?'':' (no judge yet)')):c.status));
+ ln('Offence: '+one(c.offence));if(c.location)ln('Location: '+one(c.location));if(c.offDate)ln('Date of offence: '+c.offDate);if(c.reported)ln('Reported to police: '+c.reported+(c.reportedBy?' by '+one(c.reportedBy):''));
+ var off=(c.officers||[]).map(pn).filter(Boolean);if(off.length)ln('Attending officers: '+off.join(', ')+(c.lead&&pn(c.lead)?' | Lead: '+pn(c.lead):''));
+ if(c.desc)ln('What happened: '+one(c.desc));
+ if(c.kind=='Welfare'&&(c.children||[]).length)ln('Children involved: '+c.children.map(function(k){return k.name+(k.placed?' (placed with '+k.placed.name+')':'')}).join(', '));
+ if(c.missing)ln('Missing person: '+c.missing.name);
+ var ids=jLawIds(c);h('LAWS THAT APPLY');if(!ids.length)ln('No law has been selected yet.');
+ ids.forEach(function(i){var b=bill(i);if(!b)return;var pen=penaltyAt(b,c.offDate),sc=(pen.schedule||[]).map(function(x){return x.name+(x.fine?' – fine '+x.fine:'')+(x.sentence?' – sentence '+x.sentence:'')});ln('');ln(b.no+': '+b.title);var lt=lawTextAt(b,c.offDate);ln('Text of the law'+(c.offDate?' (as it stood on the offence date)':'')+': '+one(lt.text||'(no text)'));if((lt.later||[]).length)ln('(Later amendments exist but did not apply on the offence date, so they are left out.)');ln('Penalty: '+(penTxt(pen.fine,pen.sentence)||'none stated')+(sc.length?' | Penalty by offence: '+sc.join('; '):''))});
+ h('SUSPECTS');if(!(c.suspects||[]).length)ln('None.');
+ (c.suspects||[]).forEach(function(s){var sm=s.simId&&dirData().sims.find(function(x){return x.id==s.simId});ln('');ln('- '+s.name+(sm&&sm.stage?' ('+sm.stage+')':'')+' | Status: '+s.status+(s.interviewed?' | Interviewed':' | Not interviewed'));
+  if(s.why)ln('  Why a suspect: '+one(s.why));if(s.notes)ln('  Interview notes: '+one(s.notes));
+  (s.charges||[]).forEach(function(ch){var b=ch.lawId&&bill(ch.lawId);ln('  Charge: '+one(ch.text||(b?b.title:'(not described)'))+(b?' [law: '+b.no+']':''))});
+  if(s.bail&&s.bail.status&&s.bail.status!='Not decided')ln('  Bail: '+s.bail.status+(s.bail.amount?' | amount '+s.bail.amount:'')+(s.bail.conditions?' | conditions: '+one(s.bail.conditions):''));
+  jPriors({suspects:[s],id:'x'}).filter(function(p){return p.who==s.name}).forEach(function(p){ln('  Previous conviction: '+p.charge+' ('+p.c.no+', '+p.date+')'+(p.pen?' – '+p.pen:''))})});
+ h('WITNESSES AND VICTIMS');if(!(c.witnesses||[]).length)ln('None.');
+ (c.witnesses||[]).forEach(function(w){ln('- '+w.name+' ('+(w.kind||'Witness')+')'+(w.date?' | '+w.date:'')+(w.by&&pn(w.by)?' | taken by '+pn(w.by):'')+': '+(one(w.text)||'(no statement recorded)'))});
+ h('EVIDENCE');var ex=c.exhibits||[];if(!ex.length&&!(c.photos||[]).length)ln('None logged.');
+ ex.forEach(function(e){ln('- '+e.ref+' ['+(e.kind||'')+']: '+one(e.desc)+(e.foundAt?' | found at '+one(e.foundAt):'')+(e.by&&pn(e.by)?' | collected by '+pn(e.by):'')+(e.date?' | '+e.date:'')+(e.storedAt?' | stored: '+one(e.storedAt):'')+((e.custody||[]).length?' | custody log entries: '+e.custody.length:''))});
+ if((c.photos||[]).length)ln('Photos on file (images not included): '+c.photos.map(function(p,i){return(i+1)+'. '+(p.cap||'no caption')}).join('; '));
+ var wr=(c.warrants||[]);if(wr.length){h('SEARCH WARRANTS');wr.forEach(function(w){ln('- '+one(w.premises||'(no premises)')+' | '+w.status+(w.seeking?' | seeking: '+one(w.seeking):'')+(w.grounds?' | grounds: '+one(w.grounds):'')+(w.result?' | result: '+one(w.result):''))})}
+ if(t){h('COURT RECORD');ln('Judge: '+(t.judgeId&&pn(t.judgeId)||'not assigned')+' | Stage: '+jstageLabel(t));
+  jCharges(c).forEach(function(x){var r=jrec(t,x.ch.id);ln('- '+jChgTxt(c,x)+' | Plea: '+(r.plea||'not entered')+' | Verdict: '+(r.verdict||'not decided')+(r.reasons?' | reasons: '+one(r.reasons):'')+(r.sentence||r.fine?' | '+penTxt(r.fine,r.sentence):'')+(r.remarks?' | remarks: '+one(r.remarks):''))});
+  if((t.hearing||[]).length){ln('');ln('Hearing record:');t.hearing.forEach(function(x){ln('  '+x.date+': '+one(x.text))})}
+  if((t.admitted||[]).length)ln('Exhibits admitted as evidence: '+t.admitted.map(function(i){var e=ex.find(function(y){return y.id==i});return e?e.ref:i}).join(', '))}
+ var lg=(c.log||[]).slice(-12);if(lg.length){h('RECENT CASE LOG');lg.forEach(function(x){ln('- '+x)})}
+ return fd(L.join('\n'))}
+function copyText(text,doneMsg){var fb=function(){var ov=document.createElement('div');ov.id='cpov';ov.style.cssText='position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:12px';ov.innerHTML='<div style="background:#fff;color:#111;border-radius:10px;padding:12px;max-width:760px;width:100%"><b>Copy this text</b><div class="mut">Your browser blocked automatic copying. Select all and copy it by hand.</div><textarea id="cptx" rows="16" style="width:100%;margin:6px 0" readonly></textarea><div class="row"><button class="p" onclick="var t=document.getElementById(\'cptx\');t.select();">Select all</button><button onclick="document.getElementById(\'cpov\').remove()">Close</button></div></div>';document.body.appendChild(ov);var t=document.getElementById('cptx');t.value=text;t.focus();t.select()};
+ try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){alert(doneMsg)},fb)}else fb()}catch(e){fb()}}
+function jCopyCase(id){var c=jcase(id);if(!c)return;var tx=jCaseText(c);copyText(tx,'Case '+c.no+' copied ('+tx.length.toLocaleString()+' characters). Paste it into your AI chat. Photos are not included.')}
 function jDoClose(c,o,n){c.status='Closed';c.concluded=true;c.concludedDate=today();c.closure={outcome:o,note:n||'',date:today()};jlog(c,'Closed without trial: '+o);jsave()}
 function wfResolve(c){var ks=c.children||[];if(!ks.length)return{ready:false};var d=dirData(),placed=0,safe=0,gone=0,unk=0;
  ks.forEach(function(k){var sm=d.sims.find(function(x){return x.id==k.simId});if(k.placed){placed++;return}if(!sm||!sm.stage){unk++;return}if(sm.death||WF_KIDS.indexOf(sm.stage)<0){gone++;return}var hh=hhOf(sm.id);if(hh&&wfHh(hh).carers.length){safe++;return}unk++});
@@ -1355,7 +1398,7 @@ function jCSet(tid,f,v){var t=jcourt(tid);if(!t||jstage(t)=='closed')return;t[f]
 function jRSet(tid,cid,f,v){var t=jcourt(tid);if(!t||jstage(t)=='closed')return;jrec(t,cid)[f]=v;jquiet()}
 function jCourtView(t){var c=jcase(t.caseId);if(!c)return'<span class="b">The case file for this court entry is missing.</span> <button onclick="jCourtBack()">← Docket</button>';
  var st=jstage(t),ix=STAGES.findIndex(function(x){return x[0]==st}),chs=jCharges(c),tid=t.id;
- var h='<div class="row" style="justify-content:space-between;margin:0 0 8px"><div class="row" style="margin:0"><button onclick="jCourtBack()">← Docket</button><b style="font-size:17px">'+esc(t.no)+' · '+esc(c.no)+'</b></div><button onclick="'+oc('jViewCase',c.id)+'">View case file</button></div>';
+ var h='<div class="row" style="justify-content:space-between;margin:0 0 8px"><div class="row" style="margin:0"><button onclick="jCourtBack()">← Docket</button><button onclick="'+oc('jCopyCase',c.id)+'" title="Copies a plain-text summary you can paste into an AI chat">📋 Copy for AI review</button><b style="font-size:17px">'+esc(t.no)+' · '+esc(c.no)+'</b></div><button onclick="'+oc('jViewCase',c.id)+'">View case file</button></div>';
  h+='<div class="row" style="margin:0 0 10px">'+STAGES.map(function(s,i){return'<span class="badge '+(i<ix?'g strong':i==ix?'mayor':'')+'">'+(i<ix?'✔ ':'')+esc(s[1])+'</span>'}).join(' → ')+'</div>';
  // summary
  h+='<div class="card" style="margin:0 0 10px"><div><b>'+esc(c.offence||'(no offence entered)')+'</b> <small class="mut">at '+esc(c.location)+'</small></div><div class="mut">Offence date '+esc(c.offDate||'not recorded')+' · reported '+esc(c.reported)+' · submitted '+esc(c.submitted)+'</div>'+
@@ -2096,12 +2139,14 @@ function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function clockNow(){var d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 function syncUi(){var b=$('syncbar');if(!b)return;
- if(!SYNC.pw){b.innerHTML='<span class="mut">☁ Not connected to the server.</span><input type="password" id="sppw" placeholder="Server password" style="max-width:210px" onkeydown="if(event.key==\'Enter\')syncConnect()"><button onclick="syncConnect()">Connect</button>'+(SYNC.msg?'<span class="b">'+esc(SYNC.msg)+'</span>':'');return}
+ if(!SYNC.pw){b.innerHTML='<span class="mut">☁ Not connected to the server.</span><input type="password" id="sppw" placeholder="Server password" style="max-width:210px" onkeydown="if(event.key==\'Enter\')syncConnect()"><label class="mut" style="display:flex;gap:4px;align-items:center;margin:0"><input type="checkbox" id="sprem" style="flex:none"> Remember on this device</label><button onclick="syncConnect()">Connect</button>'+(SYNC.msg?'<span class="b">'+esc(SYNC.msg)+'</span>':'');return}
  var bad=SYNC.state=='error'||SYNC.state=='offline';
  b.innerHTML='<span class="'+(bad?'b':'g')+'">☁ '+esc(SYNC.msg||'Connected')+'</span><button onclick="syncPull(true)">Refresh from server</button><button onclick="syncOff()">Disconnect</button>'}
-function syncApi(method,body){return fetch('/api/state',{method:method,cache:'no-store',headers:{'content-type':'application/json','x-edit-password':SYNC.pw},body:body?JSON.stringify(body):undefined}).then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t)}catch(e){}return{status:r.status,json:j}})})}
-function syncConnect(){var el=$('sppw'),pw=el?el.value.trim():'';if(!pw)return;SYNC.pw=pw;SYNC.msg='';syncPull(false)}
-function syncOff(){SYNC.on=false;SYNC.pw='';SYNC.msg='';SYNC.state='idle';lsSet('sp-pw','');syncUi()}
+function syncApi(method,body){return fetch('/api/state',{method:method,cache:'no-store',headers:{'content-type':'application/json','x-edit-password':SYNC.pw},body:body?JSON.stringify(body):undefined}).then(function(r){return r.text().then(function(t){var j=null;try{j=JSON.parse(t,JREV)}catch(e){}return{status:r.status,json:j}})})}
+function pwSave(){try{sessionStorage.setItem('sp-pw',SYNC.pw)}catch(e){}if(SYNC.rem)lsSet('sp-pw',SYNC.pw);else lsSet('sp-pw','')}
+function pwClear(){lsSet('sp-pw','');try{sessionStorage.removeItem('sp-pw')}catch(e){}}
+function syncConnect(){var el=$('sppw'),pw=el?el.value.trim():'';if(!pw)return;SYNC.rem=!!($('sprem')&&$('sprem').checked);SYNC.pw=pw;SYNC.msg='';syncPull(false)}
+function syncOff(){SYNC.on=false;SYNC.pw='';SYNC.msg='';SYNC.state='idle';pwClear();syncUi()}
 function adopt(srv,etag){S=Object.assign({parties:[],cands:[],actions:[],history:[],notices:[]},srv);try{reconcile()}catch(e){}
  lsSet(KEY,JSON.stringify(S));lsSet('sp-etag',etag||'');lsSet('sp-hash',hashStr(JSON.stringify(S)));
  SYNC.on=true;SYNC.etag=etag||null;SYNC.dirty=false;SYNC.state='ok';SYNC.msg='Loaded the latest data from the server at '+clockNow();render();homeRefresh();syncUi()}
@@ -2110,9 +2155,9 @@ function forceKeep(){syncApi('GET').then(function(r){if(r.json&&!r.json.error){S
 function syncConflict(msg,load,keep){ask(msg+' Press "Use server data" to load the server\'s version (this PC\'s changes will be replaced). Press Cancel to keep this PC\'s data and overwrite the server.','Use server data',load);MD_NO=keep}
 function syncPull(manual){SYNC.lastCheck=Date.now();SYNC.msg='Checking the server…';SYNC.state='saving';syncUi();
  syncApi('GET').then(function(r){
-  if(r.status==401){SYNC.pw='';SYNC.on=false;lsSet('sp-pw','');SYNC.state='idle';SYNC.msg='Wrong password.';syncUi();return}
+  if(r.status==401){SYNC.pw='';SYNC.on=false;pwClear();SYNC.state='idle';SYNC.msg='Wrong password.';syncUi();return}
   if(!r.json||r.status>=500||r.status==404){SYNC.on=false;SYNC.state='offline';SYNC.msg=(r.json&&r.json.error)?r.json.error:'Server not available. Working offline on this PC.';syncUi();return}
-  lsSet('sp-pw',SYNC.pw);
+  pwSave();
   var srv=r.json.state,etag=r.json.etag,lh=lsGet('sp-hash'),le=lsGet('sp-etag'),cur=hashStr(JSON.stringify(S)),localDirty=(lh!==cur),hasLocal=!!((S.parties&&S.parties.length)||(S.cands&&S.cands.length));
   if(!srv){SYNC.on=true;SYNC.etag=null;if(hasLocal){SYNC.dirty=true;pushNow()}else{SYNC.state='ok';SYNC.msg='Connected. Nothing saved on the server yet.';syncUi()}return}
   if(!lh||!le){if(!hasLocal){adopt(srv,etag);return}
@@ -2128,14 +2173,19 @@ function pushNow(){if(SYNC.busy){SYNC.again=true;return}if(!SYNC.dirty)return;SY
    SYNC.dirty=(hashStr(JSON.stringify(S))!==hashStr(snap));
    if(SYNC.dirty){clearTimeout(SYNC.t);SYNC.t=setTimeout(pushNow,500)}else{SYNC.state='ok';SYNC.msg='Saved to server at '+clockNow()}}
   else if(r.status==409){SYNC.state='error';SYNC.msg='Another PC saved changes first.';syncConflict('Another PC has saved newer changes to the server.',forceLoad,forceKeep)}
-  else if(r.status==401){SYNC.on=false;SYNC.pw='';lsSet('sp-pw','');SYNC.state='idle';SYNC.msg='The password is no longer accepted.'}
+  else if(r.status==401){SYNC.on=false;SYNC.pw='';pwClear();SYNC.state='idle';SYNC.msg='The password is no longer accepted.'}
   else{SYNC.state='error';SYNC.msg=(r.json&&r.json.error)||'Could not save. It will retry after your next change. Your data is safe on this PC.'}
   syncUi();if(SYNC.again){SYNC.again=false;pushNow()}
  }).catch(function(){SYNC.busy=false;SYNC.state='error';SYNC.msg='Could not reach the server. Your changes are kept on this PC.';syncUi()})}
-function syncInit(){if(typeof window==='undefined')return;SYNC.pw=lsGet('sp-pw')||'';syncUi();if(SYNC.pw)syncPull(false);
+function syncInit(){if(typeof window==='undefined')return;SYNC.pw=(function(){try{return sessionStorage.getItem('sp-pw')||''}catch(e){return''}})()||lsGet('sp-pw')||'';SYNC.rem=!!lsGet('sp-pw');syncUi();if(SYNC.pw)syncPull(false);
  document.addEventListener('visibilitychange',function(){if(!document.hidden&&SYNC.on&&!SYNC.dirty&&Date.now()-SYNC.lastCheck>60000)syncPull(false)});
  window.addEventListener('beforeunload',function(e){if(SYNC.on&&SYNC.dirty){e.preventDefault();e.returnValue=''}})}
 /* ===== end server sync ===== */
 try{reconcile()}catch(e){}
 render();syncInit();if(typeof window!=='undefined')window.addEventListener('hashchange',route);route();fillVoices();if(speechOk())window.speechSynthesis.onvoiceschanged=fillVoices;
+/* ----- show every date as DD/MM/YYYY (the stored dates stay YYYY-MM-DD so sorting and date inputs keep working) ----- */
+function fdTxt(t){return String(t).replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g,function(m,y,mo,d){return(+mo>=1&&+mo<=12&&+d>=1&&+d<=31)?d+'/'+mo+'/'+y:m})}
+function fd(x){return fdTxt(x==null?'':x)}
+function fdWalk(n){if(n.nodeType==3){var v=n.nodeValue;if(v&&v.length>=10&&/\d{4}-\d{2}-\d{2}/.test(v)){var pn=n.parentNode&&n.parentNode.nodeName;if(pn!='SCRIPT'&&pn!='STYLE'&&pn!='TEXTAREA'){var nv=fdTxt(v);if(nv!==v)n.nodeValue=nv}}}else if(n.nodeType==1){var nm=n.nodeName;if(nm=='SCRIPT'||nm=='STYLE'||nm=='TEXTAREA')return;for(var c=n.firstChild;c;c=c.nextSibling)fdWalk(c)}}
+(function(){try{var mo=new MutationObserver(function(rs){rs.forEach(function(r){if(r.type=='childList')r.addedNodes.forEach(fdWalk);else if(r.type=='characterData')fdWalk(r.target)})});mo.observe(document.body,{childList:true,subtree:true,characterData:true});fdWalk(document.body)}catch(e){}})();
 </script></body></html>
